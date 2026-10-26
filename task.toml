@@ -1,0 +1,41 @@
+schema_version = "1.1"
+
+[task]
+name = "gradescale/gradebook-logic-defects"
+description = "GradeScale is an academic gradebook whose grade math and validation don't actually hold up. A student scoring exactly 60 is marked Failing instead of Passing, because the comparison used should treat a score right at the threshold as meeting it, not just scores strictly above it. A weighted average like 19.99 drops a cent because the cent conversion uses Math.floor instead of proper rounding, and floating-point representation can land just under the intended integer. Excusing an assignment correctly stops its score from counting, but its weight is still added to the grade's divisor, so the excused assignment keeps dragging the average down even though none of its points are held against the student. Deleting a student silently does nothing because the route compares a string ID against a numeric one, changing a student's enrollment status through the UI doesn't refresh the label shown on screen until the page is manually reloaded even though the change succeeds on the backend, rapidly double-clicking \"Add\" logs the same assignment twice, and the page's fixed header overlaps the \"Add Student\" form instead of sitting above it because the content below it is missing the padding needed to clear it."
+authors = [{ name = "Jordan Ellis" }]
+keywords = ["react", "express", "gradebook", "full-stack", "boundary-condition", "floating-point", "layout", "race-condition"]
+
+[metadata]
+category = "bug-fix"
+task_family = "full-stack-defect-bundle"
+source_repo = "gradescale"
+base_commit = "cefe17db75f20aaa423029898525836bd1b853da"
+fail_to_pass_count = 7
+pass_to_pass_count = 2
+skipped_meta_files = []
+
+[verifier]
+timeout_sec = 600.0
+user = "root"
+
+[verifier.env]
+
+[agent]
+timeout_sec = 1800.0
+user = "root"
+
+[solution]
+
+[solution.env]
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+gpu_types = []
+allow_internet = true
+
+[environment.env]

@@ -1,0 +1,108 @@
+diff --git a/backend/server.js b/backend/server.js
+index 0f4ea5f..2e2791c 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -15,22 +15,31 @@ function findStudent(id) {
+   return students.find((s) => s.id === id) || null;
+ }
+ 
++/**
++ * Compute a student's weighted-average grade and pass/fail status.
++ * An excused assignment's points are excluded from the score, and its
++ * weight must be excluded from the divisor too -- otherwise the excused
++ * weight keeps dragging the average down even though none of its points
++ * are being held against the student.
++ */
+ function enrichStudent(student) {
+   let totalScore = 0;
+   let totalWeight = 0;
+   student.assignments.forEach((a) => {
+     if (!a.excused) {
+       totalScore += a.score * a.weight;
++      totalWeight += a.weight;
+     }
+-    totalWeight += a.weight;
+   });
+ 
+   let finalGrade = 0;
+   if (totalWeight > 0) {
+-    finalGrade = Math.floor((totalScore / totalWeight) * 100) / 100;
++    finalGrade = Math.round((totalScore / totalWeight) * 100) / 100;
+   }
+ 
+-  const status = finalGrade > 60 ? 'Passing' : 'Failing';
++  // A grade of exactly 60 meets the passing threshold, not just grades
++  // strictly above it.
++  const status = finalGrade >= 60 ? 'Passing' : 'Failing';
+ 
+   return { ...student, finalGrade, status };
+ }
+@@ -54,7 +63,7 @@ app.post('/api/students', (req, res) => {
+ });
+ 
+ app.delete('/api/students/:id', (req, res) => {
+-  const id = req.params.id;
++  const id = Number(req.params.id);
+   const index = students.findIndex((s) => s.id === id);
+   if (index === -1) {
+     return res.status(404).json({ error: `no student with id ${id}` });
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+index ca48461..3d49e78 100644
+--- a/frontend/src/App.css
++++ b/frontend/src/App.css
+@@ -24,6 +24,7 @@ body {
+   max-width: 800px;
+   margin: 0 auto;
+   padding: 20px;
++  padding-top: 80px;
+ }
+ 
+ .banner {
+diff --git a/frontend/src/App.js b/frontend/src/App.js
+index d580a8b..6f9b46a 100644
+--- a/frontend/src/App.js
++++ b/frontend/src/App.js
+@@ -1,17 +1,25 @@
+-import React, { useCallback, useEffect, useState } from 'react';
++import React, { useCallback, useEffect, useRef, useState } from 'react';
+ import * as api from './api';
+ import './App.css';
+ 
+ function StudentCard({ student, onDelete, onWithdraw, onAddAssignment, onExcuse }) {
++  const isAddingRef = useRef(false);
++
+   async function handleAddAssignment(e) {
+     e.preventDefault();
+-    const fd = new FormData(e.target);
+-    await onAddAssignment(student.id, {
+-      title: fd.get('title'),
+-      score: fd.get('score'),
+-      weight: fd.get('weight')
+-    });
+-    e.target.reset();
++    if (isAddingRef.current) return;
++    isAddingRef.current = true;
++    try {
++      const fd = new FormData(e.target);
++      await onAddAssignment(student.id, {
++        title: fd.get('title'),
++        score: fd.get('score'),
++        weight: fd.get('weight')
++      });
++      e.target.reset();
++    } finally {
++      isAddingRef.current = false;
++    }
+   }
+ 
+   return (
+@@ -110,6 +118,9 @@ export default function App() {
+     setError('');
+     try {
+       await api.updateEnrollment(id, 'Withdrawn');
++      // The enrollment label shown for this student depends on this
++      // change, so the roster is refreshed after it.
++      await fetchStudents();
+     } catch (err) {
+       setError(err.message);
+     }
